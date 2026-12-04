@@ -1,0 +1,44 @@
+name: Crea exe
+on:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: UCRT64
+          install: >-
+            mingw-w64-ucrt-x86_64-bcftools
+            mingw-w64-ucrt-x86_64-htslib
+
+      - name: Raccogli programmi e DLL
+        shell: msys2 {0}
+        run: |
+          mkdir bin
+          for t in bcftools htsfile bgzip tabix; do
+            cp /ucrt64/bin/$t.exe bin/
+          done
+          for f in bin/*.exe /ucrt64/bin/hts*.dll; do
+            ldd "$f" | awk '$3 ~ /ucrt64/ {print $3}' | xargs -r -I{} cp {} bin/
+          done
+          cp /ucrt64/bin/*hts*.dll bin/
+          for t in bcftools htsfile bgzip tabix; do ./bin/$t.exe --version; done
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Crea l'eseguibile
+        run: |
+          pip install pyinstaller pyliftover
+          pyinstaller --onefile --windowed --name Estrai1240k --add-binary "bin/*;bin" estrai1240k.py
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Estrai1240k
+          path: dist/Estrai1240k.exe
